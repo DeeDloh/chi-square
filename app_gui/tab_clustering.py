@@ -5,6 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import numpy as np
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
@@ -306,6 +307,7 @@ class ClusteringTab(ttk.Frame):
         self.canvas.draw()
 
     def _show_result(self, result: ClusteringResult) -> None:
+        upper = result.distance_matrix[np.triu_indices(len(result.labels), k=1)]
         silhouette = (
             "не определён" if result.silhouette_score is None else f"{result.silhouette_score:.4f}"
         )
@@ -314,6 +316,8 @@ class ClusteringTab(ttk.Frame):
             f"Метод: {result.method}",
             f"Метрика: {result.metric}",
             f"Количество кластеров: {result.n_clusters}",
+            f"Расстояния между объектами: медиана {np.median(upper):.4f}, "
+            f"максимум {np.max(upper):.4f} (ориентир для порога)",
             f"Коэффициент силуэта: {silhouette}",
             f"Инерция (сумма расстояний до медоидов): {result.inertia:.4f}",
             f"Среднее внутрикластерное расстояние: {result.mean_intra_cluster_distance:.4f}",
@@ -328,7 +332,8 @@ class ClusteringTab(ttk.Frame):
             lines.append(
                 f"Кластер {cluster.cluster_id}: {cluster.size} объектов; "
                 f"медоид = {cluster.medoid.name}; "
-                f"k = {cluster.medoid.k:.3f}; центр = {cluster.medoid.defuzzify():.3f}"
+                + (f"k = {cluster.medoid.k:.3f}; " if cluster.medoid.k is not None else "")
+                + f"центр = {cluster.medoid.defuzzify():.3f}"
             )
         self._write_output("\n".join(lines) + "\n")
 

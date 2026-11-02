@@ -1,7 +1,7 @@
 """Метрики расстояния между нечёткими величинами.
 
 Модуль работает с существующим представлением части A: у FuzzyNumber имеются
-массивы lefts/right, задающие границы α-срезов. Для L1, L2 и Хэмминга
+массивы lefts/rights, задающие границы α-срезов. Для L1, L2 и Хэмминга
 восстанавливается приближённый профиль μ(x) линейной интерполяцией границ.
 """
 
@@ -129,7 +129,11 @@ def _profile_distance(
 ) -> float:
     difference = profile_a - profile_b
     if metric == "hamming":
-        return float(np.mean(np.abs(difference) > tolerance))
+        # Относительное расстояние Хэмминга: среднее |μA - μB| по сетке.
+        # Отличия не больше tolerance считаются шумом дискретизации.
+        absolute = np.abs(difference)
+        absolute[absolute <= tolerance] = 0.0
+        return float(np.mean(absolute))
     if len(x_grid) == 1:
         return 0.0
 
@@ -157,7 +161,7 @@ def fuzzy_distance(
         ``l2`` — корень из интеграла (μA(x) - μB(x))²;
         ``alpha_l1`` — L1 по границам α-срезов;
         ``alpha_l2`` / ``alpha`` — L2 по границам α-срезов;
-        ``hamming`` — доля точек общей сетки, где профили различаются.
+        ``hamming`` — среднее |μA(x) - μB(x)| по точкам общей сетки.
     """
     if metric in ALPHA_METRICS:
         norm = "l1" if metric == "alpha_l1" else "l2"

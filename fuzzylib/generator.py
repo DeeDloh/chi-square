@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 from typing import Literal
@@ -10,6 +11,8 @@ from fuzzylib.core import FuzzyNumber, chi2
 
 SpreadMode = Literal["uniform", "narrow", "wide", "two_groups"]
 SPREAD_MODES = ("uniform", "narrow", "wide", "two_groups")
+
+log = logging.getLogger("fuzzylib")
 
 
 def _sample_k(
@@ -95,4 +98,6 @@ def generate_chi2_numbers(
         name = f"χ²_{index + 1:03d} (k={k:.2f})"
         numbers.append(chi2(k, name=name))
 
+    log.info("Сгенерировано величин: %d, k от %g до %g, режим %s, seed %s",
+             count, k_min, k_max, spread, seed)
     return numbers

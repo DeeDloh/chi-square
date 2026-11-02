@@ -2,7 +2,7 @@
 .idea/
 __pycache__/
 *.pyc
-.pytest_cache/
 *.log
+.pytest_cache/
 clusters.csv
 clusters.json

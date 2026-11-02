@@ -55,3 +55,10 @@ def test_invalid_metric_and_empty_matrix_are_rejected(numbers):
         fuzzy_distance(numbers[0], numbers[1], metric="unknown")
     with pytest.raises(ValueError):
         pairwise_distance_matrix([], metric="l2")
+
+
+def test_hamming_grows_with_difference():
+    base = chi2(5)
+    near = fuzzy_distance(base, chi2(5.5), metric="hamming")
+    far = fuzzy_distance(base, chi2(60), metric="hamming")
+    assert 0 < near < far <= 1

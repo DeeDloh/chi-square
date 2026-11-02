@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Sequence
@@ -17,6 +18,21 @@ from fuzzylib.distance import DistanceMetric, pairwise_distance_matrix
 
 ClusteringMethod = Literal["kmedoids", "hierarchical"]
 LINKAGE_METHODS = ("single", "complete", "average", "weighted")
+
+log = logging.getLogger("fuzzylib")
+
+
+def _log_result(result: "ClusteringResult") -> "ClusteringResult":
+    """Записывает итог кластеризации в журнал библиотеки."""
+    log.info(
+        "Кластеризация: метод %s, метрика %s, параметры %s, кластеров %d, силуэт %s",
+        result.method, result.metric, result.parameters, result.n_clusters,
+        "-" if result.silhouette_score is None else "%.4f" % result.silhouette_score,
+    )
+    for cluster in result.clusters:
+        log.info("  Кластер %d: %d объектов, медоид %s",
+                 cluster.cluster_id, cluster.size, cluster.medoid.name)
+    return result
 
 
 @dataclass
@@ -321,7 +337,7 @@ def k_medoids(
             "initialization": "k-medoids++",
         },
     )
-    return result
+    return _log_result(result)
 
 
 def _hierarchical_linkage(matrix: np.ndarray, linkage_method: str) -> np.ndarray:
@@ -376,14 +392,14 @@ def hierarchical_clustering(
         raw_labels = cut_tree(tree, n_clusters=[n_clusters]).reshape(-1)
         parameters = {"n_clusters": n_clusters, "linkage_method": linkage_method}
 
-    return _build_result(
+    return _log_result(_build_result(
         items,
         raw_labels,
         matrix,
         method="hierarchical",
         metric=metric,
         parameters=parameters,
-    )
+    ))
 
 
 def cluster_numbers(
@@ -489,7 +505,7 @@ def cluster_numbers(
 
     if best_result is None:
         raise RuntimeError("Не удалось подобрать число кластеров по коэффициенту силуэта")
-    return best_result
+    return _log_result(best_result)
 
 
 def export_result_csv(result: ClusteringResult, path: str | Path) -> None:
