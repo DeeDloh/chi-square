@@ -35,50 +35,83 @@ class FuzzyNumber:
             self.name, self.lefts[0], self.rights[0],
             self.lefts[-1], self.rights[-1], self.defuzzify())
 
-    def calculate(self, other, sign):
-        """Операция над величинами (sign: + - * / min max) по α-срезам."""
-        if not isinstance(other, FuzzyNumber):
-            other = crisp(other)
+    # Операции (a + b, a - b, a * b, a / b, min, max).
+    # Каждая выполняется над α-срезами одного уровня:
+    # срез A = [a1, a2], срез B = [b1, b2].
+
+    def __add__(self, other):
+        """A + B: срез [a1 + b1, a2 + b2]."""
+        other = to_fuzzy(other)
+        lefts = []
+        rights = []
+        for i in range(len(ALPHAS)):
+            lefts.append(self.lefts[i] + other.lefts[i])
+            rights.append(self.rights[i] + other.rights[i])
+        return self.make_result(other, "+", lefts, rights)
+
+    def __sub__(self, other):
+        """A - B: срез [a1 - b2, a2 - b1]."""
+        other = to_fuzzy(other)
+        lefts = []
+        rights = []
+        for i in range(len(ALPHAS)):
+            lefts.append(self.lefts[i] - other.rights[i])
+            rights.append(self.rights[i] - other.lefts[i])
+        return self.make_result(other, "-", lefts, rights)
+
+    def __mul__(self, other):
+        """A * B: срез [min, max] из произведений a1*b1, a1*b2, a2*b1, a2*b2."""
+        other = to_fuzzy(other)
         lefts = []
         rights = []
         for i in range(len(ALPHAS)):
             a1, a2 = self.lefts[i], self.rights[i]
             b1, b2 = other.lefts[i], other.rights[i]
-            if sign == "+":
-                left, right = a1 + b1, a2 + b2
-            elif sign == "-":
-                left, right = a1 - b2, a2 - b1
-            elif sign == "*":
-                products = [a1 * b1, a1 * b2, a2 * b1, a2 * b2]
-                left, right = min(products), max(products)
-            elif sign == "/":
-                if b1 <= 0 <= b2:
-                    raise ZeroDivisionError("Делитель %s содержит 0" % other.name)
-                quotients = [a1 / b1, a1 / b2, a2 / b1, a2 / b2]
-                left, right = min(quotients), max(quotients)
-            elif sign == "min":
-                left, right = min(a1, b1), min(a2, b2)
-            elif sign == "max":
-                left, right = max(a1, b1), max(a2, b2)
-            else:
-                raise ValueError("Неизвестная операция: " + sign)
-            lefts.append(left)
-            rights.append(right)
+            products = [a1 * b1, a1 * b2, a2 * b1, a2 * b2]
+            lefts.append(min(products))
+            rights.append(max(products))
+        return self.make_result(other, "*", lefts, rights)
+
+    def __truediv__(self, other):
+        """A / B: срез [min, max] из частных a1/b1, a1/b2, a2/b1, a2/b2; 0 не должен входить в [b1, b2]."""
+        other = to_fuzzy(other)
+        lefts = []
+        rights = []
+        for i in range(len(ALPHAS)):
+            a1, a2 = self.lefts[i], self.rights[i]
+            b1, b2 = other.lefts[i], other.rights[i]
+            if b1 <= 0 <= b2:
+                raise ZeroDivisionError("Делитель %s содержит 0" % other.name)
+            quotients = [a1 / b1, a1 / b2, a2 / b1, a2 / b2]
+            lefts.append(min(quotients))
+            rights.append(max(quotients))
+        return self.make_result(other, "/", lefts, rights)
+
+    def minimum(self, other):
+        """min(A, B): срез [min(a1, b1), min(a2, b2)]."""
+        other = to_fuzzy(other)
+        lefts = []
+        rights = []
+        for i in range(len(ALPHAS)):
+            lefts.append(min(self.lefts[i], other.lefts[i]))
+            rights.append(min(self.rights[i], other.rights[i]))
+        return self.make_result(other, "min", lefts, rights)
+
+    def maximum(self, other):
+        """max(A, B): срез [max(a1, b1), max(a2, b2)]."""
+        other = to_fuzzy(other)
+        lefts = []
+        rights = []
+        for i in range(len(ALPHAS)):
+            lefts.append(max(self.lefts[i], other.lefts[i]))
+            rights.append(max(self.rights[i], other.rights[i]))
+        return self.make_result(other, "max", lefts, rights)
+
+    def make_result(self, other, sign, lefts, rights):
+        """Создаёт величину-результат операции и записывает её в журнал."""
         result = FuzzyNumber(lefts, rights, "(%s %s %s)" % (self.name, sign, other.name))
         log.info("Операция %s", result)
         return result
-
-    def __add__(self, other):
-        return self.calculate(other, "+")
-
-    def __sub__(self, other):
-        return self.calculate(other, "-")
-
-    def __mul__(self, other):
-        return self.calculate(other, "*")
-
-    def __truediv__(self, other):
-        return self.calculate(other, "/")
 
 
 def membership(k, x):
@@ -129,3 +162,10 @@ def chi2(k, name=""):
 def crisp(value):
     """Обычное число как нечёткая величина: все срезы равны [value, value]."""
     return FuzzyNumber([value] * len(ALPHAS), [value] * len(ALPHAS), "%g" % value)
+
+
+def to_fuzzy(value):
+    """Возвращает value как FuzzyNumber (обычное число превращается через crisp)."""
+    if isinstance(value, FuzzyNumber):
+        return value
+    return crisp(value)

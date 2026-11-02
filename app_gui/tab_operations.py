@@ -5,7 +5,17 @@ from tkinter import ttk, messagebox
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
-from fuzzylib import chi2, possibility, necessity, compare_numbers
+from fuzzylib import FuzzyNumber, chi2, possibility, necessity, compare_numbers
+
+# Знак операции в списке -> метод класса FuzzyNumber
+OPERATIONS = {
+    "+": FuzzyNumber.__add__,
+    "-": FuzzyNumber.__sub__,
+    "*": FuzzyNumber.__mul__,
+    "/": FuzzyNumber.__truediv__,
+    "min": FuzzyNumber.minimum,
+    "max": FuzzyNumber.maximum,
+}
 
 
 class OperationsTab(ttk.Frame):
@@ -20,7 +30,7 @@ class OperationsTab(ttk.Frame):
         ttk.Entry(self, textvariable=self.k_a, width=8).grid(row=0, column=1)
         ttk.Label(self, text="k для B:").grid(row=0, column=2)
         ttk.Entry(self, textvariable=self.k_b, width=8).grid(row=0, column=3)
-        ttk.Combobox(self, textvariable=self.sign, values=["+", "-", "*", "/", "min", "max"],
+        ttk.Combobox(self, textvariable=self.sign, values=list(OPERATIONS),
                      state="readonly", width=5).grid(row=0, column=4)
         ttk.Button(self, text="Вычислить", command=self.calculate).grid(row=0, column=5)
         ttk.Button(self, text="Сравнить", command=self.compare).grid(row=0, column=6, sticky="w")
@@ -59,7 +69,8 @@ class OperationsTab(ttk.Frame):
         if a is None:
             return
         try:
-            c = a.calculate(b, self.sign.get())
+            operation = OPERATIONS[self.sign.get()]
+            c = operation(a, b)
         except ZeroDivisionError as error:
             messagebox.showerror("Ошибка", str(error))
             return
