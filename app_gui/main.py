@@ -16,13 +16,13 @@ def main() -> None:
 
     root = tk.Tk()
     root.title("Нечёткие величины χ² — операции и кластеризация")
-    root.geometry("1200x850")
-    root.minsize(950, 700)
+    root.geometry("1000x700")
+    root.minsize(950, 650)
 
     notebook = ttk.Notebook(root)
     notebook.pack(fill=tk.BOTH, expand=True)
-    notebook.add(OperationsTab(notebook), text="Две величины: операции и сравнение")
-    notebook.add(ClusteringTab(notebook), text="Набор величин: поиск групп")
+    notebook.add(OperationsTab(notebook), text="Операции")
+    notebook.add(ClusteringTab(notebook), text="Кластеризация")
 
     root.mainloop()
 

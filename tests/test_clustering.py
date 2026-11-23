@@ -99,3 +99,21 @@ def test_auto_kmedoids_uses_silhouette(sample):
     )
     assert 2 <= result.n_clusters <= 3
     assert result.silhouette_score is not None
+
+
+@pytest.mark.parametrize("count", [100, 200, 300])
+@pytest.mark.parametrize("mode", ["fixed", "threshold", "auto"])
+def test_clustering_is_a_partition_of_all_generated_numbers(count, mode):
+    numbers = generate_chi2_numbers(count=count, seed=42, spread="two_groups")
+    options = {"fixed": dict(method="kmedoids", n_clusters=4),
+               "threshold": dict(method="hierarchical", distance_threshold=2.5),
+               "auto": dict(method="hierarchical", auto_k=True, max_clusters=4)}[mode]
+    result = cluster_numbers(numbers, metric="alpha_l2", **options)
+    indices = [index for cluster in result.clusters for index in cluster.indices]
+    assert sorted(indices) == list(range(count))
+    for cluster in result.clusters:
+        for index, member in zip(cluster.indices, cluster.members):
+            assert member is numbers[index]
+            assert result.labels[index] == cluster.cluster_id - 1
+    if mode == "fixed":
+        assert result.n_clusters == 4

@@ -3,9 +3,10 @@ import pytest
 from fuzzylib.generator import generate_chi2_numbers
 
 
-def test_generator_returns_100_to_300_fuzzy_numbers():
-    numbers = generate_chi2_numbers(count=100, k_min=2, k_max=20, seed=7)
-    assert len(numbers) == 100
+@pytest.mark.parametrize("count", [100, 200, 300])
+def test_generator_returns_100_to_300_fuzzy_numbers(count):
+    numbers = generate_chi2_numbers(count=count, k_min=2, k_max=20, seed=7)
+    assert len(numbers) == count
     assert all(number.k is not None and 2 <= number.k <= 20 for number in numbers)
 
 
