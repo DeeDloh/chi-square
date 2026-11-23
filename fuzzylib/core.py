@@ -116,22 +116,36 @@ class FuzzyNumber:
 
 def membership(k, x):
     """μ(x) = f_k(x) / f_k(m) = (x/m)^(k/2-1) * e^(-(x-m)/2), где m = k - 2 — мода."""
+    if not math.isfinite(k) or k < 2:
+        raise ValueError("k должно быть конечным числом не меньше 2")
+    if math.isnan(x):
+        raise ValueError("x не должно быть NaN")
     m = k - 2
+    if x < 0 or math.isinf(x):
+        return 0.0
     if m == 0:
         return math.exp(-x / 2)
     if x <= 0:
         return 0.0
-    return (x / m) ** (k / 2 - 1) * math.exp(-(x - m) / 2)
+    # Логарифмическая форма не переполняется при больших k.
+    offset = (x - m) / m
+    log_ratio = math.log1p(offset) if offset > -1 else math.log(x) - math.log(m)
+    exponent = (k / 2 - 1) * log_ratio - (x - m) / 2
+    return math.exp(min(0.0, exponent))
 
 
 def chi2(k, name=""):
     """Нечёткая величина вида χ² с k степенями свободы (k >= 2)."""
-    if k < 2:
-        raise ValueError("k должно быть не меньше 2")
+    if not math.isfinite(k) or k < 2:
+        raise ValueError("k должно быть конечным числом не меньше 2")
     m = k - 2
     lefts = []
     rights = []
     for alpha in ALPHAS:
+        if alpha == 1:
+            lefts.append(m)
+            rights.append(m)
+            continue
         # Левая граница: на [0, m] μ возрастает, ищем μ(x) = α делением пополам
         lo, hi = 0, m
         for _ in range(50):

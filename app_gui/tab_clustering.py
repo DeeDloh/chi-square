@@ -15,7 +15,28 @@ from fuzzylib.clustering import (
     export_result_csv,
     export_result_json,
 )
-from fuzzylib.generator import SPREAD_MODES, generate_chi2_numbers
+from fuzzylib.generator import generate_chi2_numbers
+from app_gui.controls import NamedChoice
+
+SPREAD_LABELS = {
+    "uniform": "Равномерно",
+    "narrow": "Близко к середине",
+    "wide": "Широкий разброс",
+    "two_groups": "Две группы",
+}
+METHOD_LABELS = {"kmedoids": "По представителям (K-Medoids)",
+                 "hierarchical": "Последовательное объединение"}
+METRIC_LABELS = {
+    "l1": "По площади между графиками (L1)",
+    "l2": "По различию графиков (L2)",
+    "alpha_l1": "По границам интервалов (L1)",
+    "alpha_l2": "По границам интервалов (L2)",
+    "hamming": "Среднее различие принадлежности",
+}
+CRITERION_LABELS = {"fixed": "Задать число групп", "auto": "Подобрать автоматически",
+                    "threshold": "По порогу расстояния"}
+LINKAGE_LABELS = {"single": "По ближайшим объектам", "complete": "По самым далёким объектам",
+                  "average": "Среднее по всем парам", "weighted": "Среднее между группами"}
 
 
 class ClusteringTab(ttk.Frame):
@@ -46,103 +67,92 @@ class ClusteringTab(ttk.Frame):
         self._update_criterion_controls()
 
     def _build_controls(self) -> None:
-        generation = ttk.LabelFrame(self, text="1. Генерация набора", padding=8)
+        ttk.Label(
+            self, text="Создайте набор → разделите похожие величины на группы → сохраните результат.",
+            wraplength=880,
+        ).pack(anchor="w", pady=(0, 8))
+        generation = ttk.LabelFrame(self, text="1. Создать набор величин", padding=8)
         generation.pack(fill=tk.X, pady=(0, 8))
+        fields = (("Количество (100–300)", self.count_var),
+                  ("Параметр k: от", self.k_min_var), ("до", self.k_max_var))
+        for column, (label, variable) in enumerate(fields):
+            ttk.Label(generation, text=label).grid(row=0, column=column * 2, sticky="w")
+            ttk.Entry(generation, textvariable=variable, width=7).grid(
+                row=0, column=column * 2 + 1, sticky="w", padx=(4, 12))
+        ttk.Label(generation, text="Распределение k").grid(row=1, column=0, sticky="w", pady=(8, 0))
+        NamedChoice(generation, self.spread_var, SPREAD_LABELS, width=20).grid(
+            row=1, column=1, columnspan=3, sticky="w", padx=(4, 12), pady=(8, 0))
+        ttk.Button(generation, text="Создать набор", command=self.generate).grid(
+            row=1, column=4, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Label(generation, text="k задаёт форму величины χ²; допустимы значения от 2.",
+                  wraplength=850).grid(row=2, column=0, columnspan=6, sticky="w", pady=(6, 0))
 
-        fields = (
-            ("Количество (100–300):", self.count_var, 8),
-            ("k min:", self.k_min_var, 8),
-            ("k max:", self.k_max_var, 8),
-            ("Seed:", self.seed_var, 8),
-        )
-        for column, (label, variable, width) in enumerate(fields):
-            ttk.Label(generation, text=label).grid(row=0, column=column * 2, sticky="w", padx=(0, 4))
-            ttk.Entry(generation, textvariable=variable, width=width).grid(
-                row=0, column=column * 2 + 1, sticky="w", padx=(0, 10)
-            )
-
-        ttk.Label(generation, text="Режим разброса:").grid(row=1, column=0, sticky="w", pady=(8, 0))
-        ttk.Combobox(
-            generation,
-            textvariable=self.spread_var,
-            values=SPREAD_MODES,
-            state="readonly",
-            width=14,
-        ).grid(row=1, column=1, sticky="w", pady=(8, 0))
-        ttk.Button(generation, text="Сгенерировать", command=self.generate).grid(
-            row=1, column=2, columnspan=2, sticky="w", padx=(8, 0), pady=(8, 0)
-        )
-        generation.columnconfigure(7, weight=1)
-
-        clustering = ttk.LabelFrame(self, text="2. Параметры кластеризации", padding=8)
+        clustering = ttk.LabelFrame(self, text="2. Разделить на группы", padding=8)
         clustering.pack(fill=tk.X, pady=(0, 8))
-
-        ttk.Label(clustering, text="Метод:").grid(row=0, column=0, sticky="w")
-        self.method_combo = ttk.Combobox(
-            clustering,
-            textvariable=self.method_var,
-            values=("kmedoids", "hierarchical"),
-            state="readonly",
-            width=15,
-        )
-        self.method_combo.grid(row=0, column=1, sticky="w", padx=(4, 12))
-        self.method_combo.bind("<<ComboboxSelected>>", self._on_method_changed)
-
-        ttk.Label(clustering, text="Метрика:").grid(row=0, column=2, sticky="w")
-        ttk.Combobox(
-            clustering,
-            textvariable=self.metric_var,
-            values=("l1", "l2", "alpha_l1", "alpha_l2", "hamming"),
-            state="readonly",
-            width=12,
-        ).grid(row=0, column=3, sticky="w", padx=(4, 12))
-
-        ttk.Label(clustering, text="Критерий:").grid(row=0, column=4, sticky="w")
-        criterion_combo = ttk.Combobox(
-            clustering,
-            textvariable=self.criterion_var,
-            values=("fixed", "auto", "threshold"),
-            state="readonly",
-            width=13,
-        )
-        criterion_combo.grid(row=0, column=5, sticky="w", padx=(4, 0))
+        ttk.Label(clustering, text="Как выбрать число групп").grid(row=0, column=0, sticky="w")
+        criterion_combo = NamedChoice(clustering, self.criterion_var, CRITERION_LABELS, width=28)
+        criterion_combo.grid(row=0, column=1, sticky="w", padx=(8, 12))
         criterion_combo.bind("<<ComboboxSelected>>", self._on_criterion_changed)
+        self.criterion_fields = {}
+        for code, label, variable, attribute in (
+            ("fixed", "Сколько групп", self.clusters_var, "clusters_entry"),
+            ("auto", "Проверять до … групп", self.max_clusters_var, "max_clusters_entry"),
+            ("threshold", "Порог расстояния", self.threshold_var, "threshold_entry"),
+        ):
+            frame = ttk.Frame(clustering)
+            frame.grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
+            ttk.Label(frame, text=label).pack(side=tk.LEFT)
+            entry = ttk.Entry(frame, textvariable=variable, width=8)
+            entry.pack(side=tk.LEFT, padx=8)
+            setattr(self, attribute, entry)
+            self.criterion_fields[code] = frame
+        self.criterion_hint = tk.StringVar()
+        ttk.Label(clustering, textvariable=self.criterion_hint, wraplength=850).grid(
+            row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        self.run_button = ttk.Button(clustering, text="Разделить на группы",
+                                     command=self.run_clustering, state=tk.DISABLED)
+        self.run_button.grid(row=0, column=2, rowspan=2, sticky="w")
 
-        ttk.Label(clustering, text="Число кластеров:").grid(row=1, column=0, sticky="w", pady=(8, 0))
-        self.clusters_entry = ttk.Entry(clustering, textvariable=self.clusters_var, width=8)
-        self.clusters_entry.grid(row=1, column=1, sticky="w", padx=(4, 12), pady=(8, 0))
+        self.advanced_visible = tk.BooleanVar(value=False)
+        ttk.Checkbutton(clustering, text="Дополнительные настройки", variable=self.advanced_visible,
+                        command=self._toggle_advanced).grid(
+                            row=3, column=0, columnspan=3, sticky="w", pady=(8, 0))
+        self.advanced = ttk.Frame(clustering)
+        self.advanced.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        choices = (("Алгоритм", self.method_var, METHOD_LABELS, "method_combo"),
+                   ("Как измерять различие", self.metric_var, METRIC_LABELS, "metric_combo"),
+                   ("Как объединять группы", self.linkage_var, LINKAGE_LABELS, "linkage_combo"))
+        for row, (label, variable, labels, attribute) in enumerate(choices):
+            ttk.Label(self.advanced, text=label).grid(row=row, column=0, sticky="w", pady=2)
+            combo = NamedChoice(self.advanced, variable, labels, width=38)
+            combo.grid(row=row, column=1, sticky="w", padx=8, pady=2)
+            setattr(self, attribute, combo)
+        self.method_combo.bind("<<ComboboxSelected>>", self._on_method_changed)
+        ttk.Label(self.advanced, text="Номер случайного набора").grid(row=3, column=0, sticky="w")
+        ttk.Entry(self.advanced, textvariable=self.seed_var, width=10).grid(
+            row=3, column=1, sticky="w", padx=8)
+        ttk.Label(self.advanced, text="Одинаковый номер и параметры повторяют результат. "
+                  "Пустое поле — новый случайный набор.", wraplength=800).grid(
+                      row=4, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.advanced.grid_remove()
 
-        ttk.Label(clustering, text="Максимум k (авто):").grid(row=1, column=2, sticky="w", pady=(8, 0))
-        self.max_clusters_entry = ttk.Entry(clustering, textvariable=self.max_clusters_var, width=8)
-        self.max_clusters_entry.grid(row=1, column=3, sticky="w", padx=(4, 12), pady=(8, 0))
+        export = ttk.Frame(self)
+        export.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(export, text="3. Сохранить результат").pack(side=tk.LEFT, padx=(0, 12))
+        self.export_csv_button = ttk.Button(export, text="Таблица CSV", command=self.export_csv,
+                                            state=tk.DISABLED)
+        self.export_csv_button.pack(side=tk.LEFT, padx=(0, 8))
+        self.export_json_button = ttk.Button(export, text="Полные данные JSON", command=self.export_json,
+                                             state=tk.DISABLED)
+        self.export_json_button.pack(side=tk.LEFT)
+        ttk.Label(self, textvariable=self.status_var, anchor="w", wraplength=880).pack(
+            fill=tk.X, pady=(0, 6))
 
-        ttk.Label(clustering, text="Порог расстояния:").grid(row=1, column=4, sticky="w", pady=(8, 0))
-        self.threshold_entry = ttk.Entry(clustering, textvariable=self.threshold_var, width=8)
-        self.threshold_entry.grid(row=1, column=5, sticky="w", padx=(4, 0), pady=(8, 0))
-
-        ttk.Label(clustering, text="Связь:").grid(row=2, column=0, sticky="w", pady=(8, 0))
-        self.linkage_combo = ttk.Combobox(
-            clustering,
-            textvariable=self.linkage_var,
-            values=("single", "complete", "average", "weighted"),
-            state="readonly",
-            width=15,
-        )
-        self.linkage_combo.grid(row=2, column=1, sticky="w", padx=(4, 12), pady=(8, 0))
-
-        ttk.Button(clustering, text="Выполнить кластеризацию", command=self.run_clustering).grid(
-            row=2, column=2, columnspan=2, sticky="w", padx=(0, 8), pady=(8, 0)
-        )
-        self.export_csv_button = ttk.Button(
-            clustering, text="Экспорт CSV", command=self.export_csv, state=tk.DISABLED
-        )
-        self.export_csv_button.grid(row=2, column=4, sticky="w", pady=(8, 0))
-        self.export_json_button = ttk.Button(
-            clustering, text="Экспорт JSON", command=self.export_json, state=tk.DISABLED
-        )
-        self.export_json_button.grid(row=2, column=5, sticky="w", pady=(8, 0))
-
-        ttk.Label(self, textvariable=self.status_var, anchor="w").pack(fill=tk.X, pady=(0, 6))
+    def _toggle_advanced(self) -> None:
+        if self.advanced_visible.get():
+            self.advanced.grid()
+        else:
+            self.advanced.grid_remove()
 
     def _build_visualization(self) -> None:
         content = ttk.Panedwindow(self, orient=tk.VERTICAL)
@@ -157,7 +167,7 @@ class ClusteringTab(ttk.Frame):
         self.axes = self.figure.add_subplot(111)
         self.axes.set_title("Кластеры ещё не построены")
         self.axes.set_xlabel("Параметр k")
-        self.axes.set_ylabel("Дефаззифицированное значение")
+        self.axes.set_ylabel("Центр нечёткой величины")
         self.axes.grid(True, alpha=0.3)
 
         self.canvas = FigureCanvasTkAgg(self.figure, master=graph_frame)
@@ -169,6 +179,7 @@ class ClusteringTab(ttk.Frame):
         self.output.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self.output.insert(tk.END, "Результаты кластеризации будут показаны здесь.\n")
+        self.output.configure(state=tk.DISABLED)
 
     def _on_criterion_changed(self, _event=None) -> None:
         self._update_criterion_controls()
@@ -181,19 +192,24 @@ class ClusteringTab(ttk.Frame):
 
     def _update_criterion_controls(self) -> None:
         criterion = self.criterion_var.get()
-        self.clusters_entry.configure(state=tk.NORMAL if criterion == "fixed" else tk.DISABLED)
-        self.max_clusters_entry.configure(state=tk.NORMAL if criterion == "auto" else tk.DISABLED)
-        self.threshold_entry.configure(state=tk.NORMAL if criterion == "threshold" else tk.DISABLED)
-
+        for code, frame in self.criterion_fields.items():
+            if code == criterion:
+                frame.grid()
+            else:
+                frame.grid_remove()
+        hints = {
+            "fixed": "Укажите число групп от 2 до количества объектов минус 1.",
+            "auto": "Программа сравнит варианты от 2 групп до указанного предела и выберет лучший по силуэту.",
+            "threshold": "Чем больше порог, тем легче объединяются группы. Используется последовательное объединение.",
+        }
+        self.criterion_hint.set(hints[criterion])
         if criterion == "threshold":
             self.method_var.set("hierarchical")
             self.method_combo.configure(state=tk.DISABLED)
             self.linkage_combo.configure(state="readonly")
         else:
             self.method_combo.configure(state="readonly")
-            self.linkage_combo.configure(
-                state="readonly" if self.method_var.get() == "hierarchical" else tk.DISABLED
-            )
+            self._on_method_changed()
 
     def generate(self) -> None:
         try:
@@ -214,16 +230,17 @@ class ClusteringTab(ttk.Frame):
             return
 
         self.numbers = numbers
+        self.run_button.configure(state=tk.NORMAL)
         self.result = None
         self.export_csv_button.configure(state=tk.DISABLED)
         self.export_json_button.configure(state=tk.DISABLED)
         self.status_var.set(
-            f"Сгенерировано объектов: {len(numbers)}; режим: {self.spread_var.get()}; seed: {seed}."
+            f"Создано {len(numbers)} величин. Теперь нажмите «Разделить на группы»."
         )
         self.axes.clear()
         self.axes.set_title("Сгенерированный набор")
         self.axes.set_xlabel("Параметр k")
-        self.axes.set_ylabel("Дефаззифицированное значение")
+        self.axes.set_ylabel("Центр нечёткой величины")
         self.axes.scatter(
             [number.k for number in numbers],
             [number.defuzzify() for number in numbers],
@@ -237,8 +254,8 @@ class ClusteringTab(ttk.Frame):
             f"Количество: {len(numbers)}\n"
             f"Диапазон k: [{min(number.k for number in numbers):.3f}; "
             f"{max(number.k for number in numbers):.3f}]\n"
-            f"Режим разброса: {self.spread_var.get()}\n"
-            f"Seed: {seed}\n"
+            f"Распределение k: {SPREAD_LABELS[self.spread_var.get()]}\n"
+            f"Номер случайного набора: {seed if seed is not None else 'случайный'}\n"
         )
 
     def run_clustering(self) -> None:
@@ -298,9 +315,9 @@ class ClusteringTab(ttk.Frame):
                 linewidths=0.7,
             )
 
-        self.axes.set_title(f"Результат кластеризации: {result.method}, метрика {result.metric}")
+        self.axes.set_title("Группы похожих величин; звёздочка — представитель группы")
         self.axes.set_xlabel("Параметр k")
-        self.axes.set_ylabel("Дефаззифицированное значение")
+        self.axes.set_ylabel("Центр нечёткой величины")
         self.axes.grid(True, alpha=0.3)
         self.axes.legend(loc="best", fontsize="small")
         self.figure.tight_layout()
@@ -313,12 +330,14 @@ class ClusteringTab(ttk.Frame):
         )
         lines = [
             "РЕЗУЛЬТАТ КЛАСТЕРИЗАЦИИ",
-            f"Метод: {result.method}",
-            f"Метрика: {result.metric}",
+            f"Алгоритм: {METHOD_LABELS[result.method]}",
+            f"Измерение различия: {METRIC_LABELS[result.metric]}",
             f"Количество кластеров: {result.n_clusters}",
             f"Расстояния между объектами: медиана {np.median(upper):.4f}, "
             f"максимум {np.max(upper):.4f} (ориентир для порога)",
-            f"Коэффициент силуэта: {silhouette}",
+            f"Качество разделения (силуэт): {silhouette}",
+            "Силуэт от −1 до 1: ближе к 1 — группы лучше отделены друг от друга.",
+            "На графике каждый цвет — группа, звёздочка — её типичный объект (медоид).",
             f"Инерция (сумма расстояний до медоидов): {result.inertia:.4f}",
             f"Среднее внутрикластерное расстояние: {result.mean_intra_cluster_distance:.4f}",
             "Среднее расстояние между медоидами: "
@@ -331,15 +350,17 @@ class ClusteringTab(ttk.Frame):
         for cluster in result.clusters:
             lines.append(
                 f"Кластер {cluster.cluster_id}: {cluster.size} объектов; "
-                f"медоид = {cluster.medoid.name}; "
+                f"представитель = {cluster.medoid.name}; "
                 + (f"k = {cluster.medoid.k:.3f}; " if cluster.medoid.k is not None else "")
                 + f"центр = {cluster.medoid.defuzzify():.3f}"
             )
         self._write_output("\n".join(lines) + "\n")
 
     def _write_output(self, text: str) -> None:
+        self.output.configure(state=tk.NORMAL)
         self.output.delete("1.0", tk.END)
         self.output.insert(tk.END, text)
+        self.output.configure(state=tk.DISABLED)
 
     def export_csv(self) -> None:
         if self.result is None:

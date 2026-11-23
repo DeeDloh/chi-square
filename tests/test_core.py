@@ -1,10 +1,34 @@
 """Тесты роли A. Запуск из корня проекта: python -m unittest discover tests"""
 import unittest
+import math
 
 from fuzzylib import chi2, membership, possibility, necessity, compare_numbers
 
 
 class TestFuzzy(unittest.TestCase):
+
+    def test_invalid_k_is_rejected(self):
+        for k in (float("nan"), float("inf"), -float("inf"), 1):
+            with self.subTest(k=k):
+                with self.assertRaises(ValueError):
+                    chi2(k)
+                with self.assertRaises(ValueError):
+                    membership(k, 1)
+
+    def test_membership_respects_support(self):
+        self.assertEqual(membership(2, -1), 0.0)
+        self.assertEqual(membership(2, 0), 1.0)
+        self.assertEqual(membership(4, 0), 0.0)
+
+    def test_large_k_has_finite_nested_cuts(self):
+        a = chi2(10000)
+        self.assertTrue(all(math.isfinite(x) for x in a.lefts + a.rights))
+        self.assertTrue(all(x <= y for x, y in zip(a.lefts, a.lefts[1:])))
+        self.assertTrue(all(x >= y for x, y in zip(a.rights, a.rights[1:])))
+        self.assertEqual(a.lefts[-1], 9998)
+        self.assertEqual(a.rights[-1], 9998)
+        self.assertAlmostEqual(membership(10000, a.lefts[0]), 0.01)
+        self.assertAlmostEqual(membership(10000, a.rights[0]), 0.01)
 
     def test_chi2(self):
         a = chi2(4)

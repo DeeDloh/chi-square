@@ -1,5 +1,3 @@
-"""Точка входа приложения."""
-
 from app_gui.main import main
 
 

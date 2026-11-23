@@ -1,5 +1,3 @@
-"""Главное окно приложения. Запуск из корня: python -m app_gui.main"""
-
 import logging
 import tkinter as tk
 from tkinter import ttk
@@ -23,8 +21,8 @@ def main() -> None:
 
     notebook = ttk.Notebook(root)
     notebook.pack(fill=tk.BOTH, expand=True)
-    notebook.add(OperationsTab(notebook), text="Операции")
-    notebook.add(ClusteringTab(notebook), text="Генерация и кластеризация")
+    notebook.add(OperationsTab(notebook), text="Две величины: операции и сравнение")
+    notebook.add(ClusteringTab(notebook), text="Набор величин: поиск групп")
 
     root.mainloop()
 
