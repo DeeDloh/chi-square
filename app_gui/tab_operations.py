@@ -9,6 +9,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
 from app_gui.controls import NamedChoice
+from app_gui.theme import configure_theme, resize_plot_fonts
 from fuzzylib import (FuzzyNumber, chi2, compare_alpha, compare_numbers,
                       necessity, possibility)
 from fuzzylib.core import validate_alpha
@@ -35,6 +36,7 @@ def format_interval(bounds):
 class OperationsTab(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent, padding=8)
+        configure_theme(self)
         self.k_a = tk.StringVar(value="4")
         self.k_b = tk.StringVar(value="8")
         self.sign = tk.StringVar(value="+")
@@ -43,12 +45,12 @@ class OperationsTab(ttk.Frame):
         self.result = None
         self._result_key = None
 
-        controls = ttk.Frame(self)
+        controls = ttk.LabelFrame(self, text="1. Задать величины и операцию", padding=10)
         controls.grid(row=0, column=0, sticky="ew")
         inputs = ttk.Frame(controls)
         inputs.pack(anchor="w")
-        for label, variable in (("k для A", self.k_a), ("k для B", self.k_b),
-                                ("α (0–1)", self.alpha_var)):
+        for label, variable in (("Параметр k величины A", self.k_a), ("k величины B", self.k_b),
+                                ("Уровень α (0–1)", self.alpha_var)):
             ttk.Label(inputs, text=label).pack(side=tk.LEFT)
             ttk.Entry(inputs, textvariable=variable, width=7).pack(side=tk.LEFT, padx=(4, 12))
         NamedChoice(inputs, self.sign, OPERATION_LABELS, width=10).pack(side=tk.LEFT)
@@ -57,17 +59,19 @@ class OperationsTab(ttk.Frame):
         ttk.Label(actions, text="x").pack(side=tk.LEFT)
         ttk.Entry(actions, textvariable=self.x_var, width=7).pack(side=tk.LEFT, padx=(4, 12))
         ttk.Button(actions, text="Проверить принадлежность", command=self.check_membership).pack(side=tk.LEFT)
-        ttk.Button(actions, text="Вычислить", command=self.calculate).pack(side=tk.LEFT, padx=8)
+        ttk.Button(actions, text="Вычислить операцию", style="Accent.TButton", command=self.calculate).pack(side=tk.LEFT, padx=8)
         ttk.Button(actions, text="Сравнить", command=self.compare).pack(side=tk.LEFT)
-        ttk.Label(self, text="k ≥ 2 задаёт форму χ²; α задаёт уровень среза.").grid(
+        ttk.Label(self, text="k ≥ 2 задаёт форму χ². Линии A и B — исходные величины; третья линия — результат операции.",
+                  style="Muted.TLabel").grid(
             row=1, column=0, sticky="w", pady=6)
 
         self.figure = Figure(figsize=(8, 3.5), dpi=100)
         self.canvas = FigureCanvasTkAgg(self.figure, master=self)
         self.canvas.get_tk_widget().grid(row=2, column=0, sticky="nsew")
-        output_frame = ttk.Frame(self)
+        output_frame = ttk.LabelFrame(self, text="2. Результат и пояснения", padding=8)
         output_frame.grid(row=3, column=0, sticky="ew", pady=(6, 0))
-        self.output = tk.Text(output_frame, height=5, wrap=tk.WORD, state=tk.DISABLED)
+        self.output = tk.Text(output_frame, height=5, wrap=tk.WORD, state=tk.DISABLED,
+                              background="white", relief=tk.FLAT)
         self.output.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar = ttk.Scrollbar(output_frame, command=self.output.yview)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
@@ -114,6 +118,7 @@ class OperationsTab(ttk.Frame):
         axes.set_ylim(-0.03, 1.06)
         axes.grid(True, alpha=0.3)
         axes.legend(fontsize="small")
+        resize_plot_fonts(self, self.figure)
         self.figure.tight_layout()
         self.canvas.draw()
         if alpha == 0:
